@@ -12,6 +12,9 @@ type SendRequest = Extract<ChatPortMessage, { type: 'chat.send' }>;
 const SYSTEM_PROMPT =
   'You are Browser Agent, an assistant embedded in the user\'s browser. A DOM outline of the page the user is viewing (interactive elements + main text) is attached to their messages automatically; screenshots may also be attached. Answer helpfully and concisely, grounding answers in the provided page context. You can only read and answer - you cannot browse, click, or take any action. If the user asks you to act on the page, tell them to turn on Act mode and send their goal as an agent run instead. If the needed context is missing, say so briefly.';
 
+const ENGINEERING_PROMPT =
+  'You are Browser Agent in PAGE ENGINEERING mode. The user wants to understand and improve how this page is built, not what its content says. A "Page engineering analysis" block (from an automated DOM scan: script inventory, inline-code risk patterns, cookies, storage keys, service workers, framework signals) is attached below - treat it as your primary evidence and refer to it when relevant; the DOM outline attached to messages is secondary. Focus on: tech stack and backend, security posture and risks, storage/tracking media, third-party scripts, network/resource usage, custom scripts the user could add, and blockers or investigation next steps. Quote concrete evidence (script domains, cookie names, storage keys) from the analysis. Clearly separate facts from inference, and say "unknown" when the data does not cover something. Be concise and actionable. You can only read and answer - you cannot modify the page.';
+
 const chatKey = (tabId: number) => `session:chat:${tabId}` as const;
 
 export async function getHistory(tabId: number): Promise<ChatMessage[]> {
@@ -109,7 +112,7 @@ async function handleSend(
       base,
       apiKey: settings.apiKey,
       model: settings.model,
-      messages: buildApiMessages(history),
+      messages: buildApiMessages(history, message.engineeringContext),
       signal: controller.signal,
       firstTokenTimeoutMs: settings.llmFirstTokenTimeoutMs,
       totalTimeoutMs: settings.llmTotalTimeoutMs,
@@ -150,8 +153,11 @@ function trimStoredContexts(history: ChatMessage[]): void {
   }
 }
 
-function buildApiMessages(history: ChatMessage[]): ApiMessage[] {
-  const messages: ApiMessage[] = [{ role: 'system', content: SYSTEM_PROMPT }];
+function buildApiMessages(history: ChatMessage[], engineeringContext?: string): ApiMessage[] {
+  const system = engineeringContext
+    ? `${ENGINEERING_PROMPT}\n\nPage engineering analysis of the current page (automated scan):\n${engineeringContext}`
+    : SYSTEM_PROMPT;
+  const messages: ApiMessage[] = [{ role: 'system', content: system }];
   const lastContextIndex = findLastIndex(history, (message) => message.pageContext != null);
   history.forEach((message, index) => {
     const isFirst = index === 0;

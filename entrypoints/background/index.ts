@@ -4,6 +4,7 @@ import { clearHistory, getHistory, watchChatPorts } from './chat';
 import { getAgentSummary, toggleAgentDebug } from './agent';
 import { capturePageScreenshot } from './screenshot';
 import { transcribeAudio, synthesizeSpeech } from './voice';
+import { analyzePage } from './inspect';
 
 export default defineBackground(() => {
   watchChatPorts();
@@ -29,6 +30,11 @@ export default defineBackground(() => {
       case 'act:execute':
         throw new Error('act:* requests are handled by the content script');
       case 'panel:toggle':
+        return true;
+      case 'inspect:page':
+        return analyzePage(request.data);
+      case 'options:open':
+        await browser.runtime.openOptionsPage();
         return true;
       default: {
         const unreachable: never = request;

@@ -15,6 +15,8 @@ export const DEFAULT_SETTINGS: Settings = {
   sttEndpointUrl: '',
   sttModel: '',
   ttsAutoRead: false,
+  insightsAutoScan: true,
+  insightsBarReports: false,
 };
 
 export const settingsItem = storage.defineItem<Settings>('local:settings', {

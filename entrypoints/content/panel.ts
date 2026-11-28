@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { rpc } from '@/shared/rpc';
-import type { ChatMessage, ChatPortMessage, SpeakResult, ScreenshotData, Settings } from '@/shared/types';
+import type { ChatMessage, ChatPortMessage, PageScanReport, PageSectionVerdict, SpeakResult, ScreenshotData, Settings } from '@/shared/types';
 import { getSettings } from '@/shared/settings';
 import type { AgentSummary } from '@/shared/protocol';
 import { chatPost, ensureChatPort, onChatMessage } from './chat-client';
@@ -8,6 +8,7 @@ import { collectPageContext } from './dom-context';
 import { renderMarkdown } from './markdown';
 import { isActMode, autonomyMode, onActModeChange, setActMode, setAutonomy, executeActions } from './act/act';
 import { COMMAND_HELP, parseCommand } from './act/commands';
+import { mountPageScan } from './page-scan-ui';
 
 const HOST_ID = 'browser-agent-root';
 const UI_KEY = '__ba_ui';
@@ -67,7 +68,7 @@ interface Embed {
 
 interface Handles {
   root: HTMLElement;
-  pill: HTMLButtonElement;
+  polestar: HTMLButtonElement;
   panel: HTMLElement;
   log: HTMLElement;
   input: HTMLTextAreaElement;
@@ -91,15 +92,30 @@ let pendingAssistant: { bubble: HTMLElement; text: string } | null = null;
 let pendingReasoning: { bubble: HTMLElement; text: string } | null = null;
 let agentRunning = false;
 let agentPaused = false;
+let engMode = false;
 let renderedMessageCount = 0;
 let snapped = false;
 let snapWidth = 380;
 let savedHtmlMargin: string | null = null;
 let savedHtmlWidth: string | null = null;
-let pillHideTimer: number | undefined;
+let savedHtmlMarginTop: string | null = null;
 
-const SPARKLE_SVG =
+export const BAR_HEIGHT = 34;
+
+function reserveTopSpace(): void {
+  const html = document.documentElement;
+  if (savedHtmlMarginTop != null) return;
+  savedHtmlMarginTop = html.style.marginTop;
+  html.style.marginTop = `${BAR_HEIGHT}px`;
+}
+
+
+
+const POLESTAR_SVG =
   '<svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>';
+
+const GEAR_SVG =
+  '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M8 10.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M13.2 9.6a1 1 0 0 0 .24 1.1l.04.04a1.2 1.2 0 1 1-1.7 1.7l-.04-.04a1 1 0 0 0-1.1-.24 1 1 0 0 0-.6.92v.12a1.2 1.2 0 0 1-2.4 0v-.06a1 1 0 0 0-.66-.92 1 1 0 0 0-1.1.24l-.04.04a1.2 1.2 0 1 1-1.7-1.7l.04-.04a1 1 0 0 0 .24-1.1 1 1 0 0 0-.92-.6h-.12a1.2 1.2 0 0 1 0-2.4h.06a1 1 0 0 0 .92-.66 1 1 0 0 0-.24-1.1l-.04-.04a1.2 1.2 0 1 1 1.7-1.7l.04.04a1 1 0 0 0 1.1.24 1 1 0 0 0 .6-.92v-.12a1.2 1.2 0 0 1 2.4 0v.06a1 1 0 0 0 .6.92 1 1 0 0 0 1.1-.24l.04-.04a1.2 1.2 0 1 1 1.7 1.7l-.04.04a1 1 0 0 0-.24 1.1 1 1 0 0 0 .92.6h.12a1.2 1.2 0 0 1 0 2.4h-.06a1 1 0 0 0-.92.6z" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
 
 const DOCK_SVG =
   '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="2.5" width="5.5" height="11" rx="1.5" fill="currentColor"/></svg>';
@@ -155,11 +171,29 @@ export function mountUi(css: string): void {
   const root = document.createElement('div');
   root.className = 'ba-root';
 
-  const pill = document.createElement('button');
-  pill.className = 'ba-pill';
-  pill.type = 'button';
-  pill.title = 'Toggle Browser Agent';
-  pill.innerHTML = SPARKLE_SVG;
+  const barModules = document.createElement('div');
+  barModules.className = 'ba-bar-modules';
+
+  const barSpacer = document.createElement('div');
+  barSpacer.className = 'ba-bar-spacer';
+
+  const barRight = document.createElement('div');
+  barRight.className = 'ba-bar-right';
+
+  const gear = document.createElement('button');
+  gear.className = 'ba-bar-btn';
+  gear.type = 'button';
+  gear.title = 'Settings';
+  gear.innerHTML = GEAR_SVG;
+
+  const polestar = document.createElement('button');
+  polestar.className = 'ba-bar-btn ba-bar-polestar';
+  polestar.type = 'button';
+  polestar.title = 'Toggle Browser Agent';
+  polestar.innerHTML = POLESTAR_SVG;
+
+  barRight.append(gear, polestar);
+  root.append(barModules, barSpacer, barRight);
 
   const panel = document.createElement('section');
   panel.className = 'ba-panel ba-hidden';
@@ -175,6 +209,12 @@ export function mountUi(css: string): void {
   actBtn.type = 'button';
   actBtn.title = 'Act mode: highlight and interact with page elements';
   actBtn.textContent = 'Act';
+  const engBtn = document.createElement('button');
+  engBtn.className = 'ba-icon-btn ba-act-btn';
+  engBtn.type = 'button';
+  engBtn.title =
+    'Page engineering mode: attach the Page Scan report and focus the chat on the page engineering (stack, security, storage, performance)';
+  engBtn.textContent = 'Eng';
   const dock = document.createElement('button');
   dock.className = 'ba-icon-btn ba-dock';
   dock.type = 'button';
@@ -189,7 +229,7 @@ export function mountUi(css: string): void {
   actions.className = 'ba-header-actions';
   const clearBtn = iconButton(TRASH_SVG, 'Clear chat history', () => void clearChat());
   const exportBtn = iconButton(DOWNLOAD_SVG, 'Export chat as Markdown', () => void exportChat());
-  actions.append(actBtn, clearBtn, exportBtn, dock, close);
+  actions.append(engBtn, actBtn, clearBtn, exportBtn, dock, close);
   header.append(title, actions);
 
   const log = document.createElement('div');
@@ -220,13 +260,15 @@ export function mountUi(css: string): void {
   resizer.className = 'ba-resizer';
 
   panel.append(header, log, chips, inputRow, resizer);
-  root.append(pill, panel);
-  shadow.append(style, root);
+  shadow.append(style, root, panel);
   (document.body ?? document.documentElement).append(host);
+
+  reserveTopSpace();
+  const pageScan = mountPageScan(barModules);
 
   handles = {
     root,
-    pill,
+    polestar,
     panel,
     log,
     input,
@@ -261,9 +303,14 @@ export function mountUi(css: string): void {
     autoRead = (change.newValue as Settings | undefined)?.ttsAutoRead === true;
   });
 
-  pill.addEventListener('click', togglePanel);
-  pill.addEventListener('mouseenter', revealPill);
-  pill.addEventListener('mouseleave', () => scheduleHide());
+  polestar.addEventListener('click', togglePanel);
+  gear.addEventListener('click', () => {
+    void rpc<boolean>({ kind: 'options:open' }).catch(() => undefined);
+  });
+  engBtn.addEventListener('click', () => {
+    engMode = !engMode;
+    engBtn.classList.toggle('ba-active', engMode);
+  });
   actBtn.addEventListener('click', () => setActMode(!isActMode()));
   onActModeChange((modeActive) => actBtn.classList.toggle('ba-active', modeActive));
   dock.addEventListener('click', () => setSnapped(!snapped));
@@ -301,8 +348,6 @@ export function mountUi(css: string): void {
       snapWidth = clamp(saved.snapWidth, MIN_SNAP_WIDTH, 2000);
     }
     setSnapped(true);
-  } else {
-    scheduleHide(2000);
   }
 
   function autosize(): void {
@@ -414,6 +459,17 @@ export function mountUi(css: string): void {
     pendingAssistant = null;
     pendingReasoning = null;
 
+    let engineeringContext: string | undefined;
+    if (engMode) {
+      const report = await pageScan.ensureReport();
+      if (report) {
+        engineeringContext = buildEngineeringContext(report);
+        addNote('Page engineering context attached');
+      } else {
+        addNote('Page Scan unavailable - sending without engineering context.');
+      }
+    }
+
     const pageContext = collectPageContext();
     addUserMessage(text || '(page content attached)');
     addNote(`Page context attached (${(pageContext.length / 1024).toFixed(1)} kB)`);
@@ -433,6 +489,7 @@ export function mountUi(css: string): void {
       screenshots: shots.length ? shots.map((embed) => embed.screenshotDataUrl) : undefined,
       url: location.href,
       title: document.title,
+      engineeringContext,
     });
   }
 
@@ -1138,12 +1195,7 @@ export function togglePanel(): void {
     return;
   }
   const hidden = handles.panel.classList.toggle('ba-hidden');
-  if (!hidden) {
-    revealPill();
-    handles.input.focus();
-  } else {
-    scheduleHide();
-  }
+  if (!hidden) handles.input.focus();
 }
 
 export function prefillInput(text: string): void {
@@ -1213,6 +1265,17 @@ function addNotePublic(text: string): void {
   handles.log.scrollTop = handles.log.scrollHeight;
 }
 
+function buildEngineeringContext(report: PageScanReport): string {
+  const section = (name: string, verdict: PageSectionVerdict): string =>
+    `- ${name} [${verdict.rating}]: ${verdict.short} — ${verdict.details.replace(/\s+/g, ' ').trim()}`;
+  return [
+    `Overall: ${report.summary.replace(/\s+/g, ' ').trim()}`,
+    section('Tech stack', report.tech),
+    section('Security', report.security),
+    section('Storage', report.storage),
+  ].join('\n');
+}
+
 function buildTranscript(messages: ChatMessage[]): string {
   const lines: string[] = [
     '# Browser Agent chat',
@@ -1256,33 +1319,17 @@ function timestamp(): string {
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
 }
 
-function scheduleHide(delay = 1200): void {
-  if (pillHideTimer !== undefined) window.clearTimeout(pillHideTimer);
-  pillHideTimer = window.setTimeout(() => {
-    handles?.pill.classList.add('ba-autohide');
-  }, delay);
-}
-
-function revealPill(): void {
-  if (pillHideTimer !== undefined) {
-    window.clearTimeout(pillHideTimer);
-    pillHideTimer = undefined;
-  }
-  handles?.pill.classList.remove('ba-autohide');
-}
-
 function setSnapped(value: boolean): void {
   snapped = value;
   if (!handles) return;
   handles.root.classList.toggle('ba-snapped', snapped);
+  handles.panel.classList.toggle('ba-snapped', snapped);
   handles.dock.title = snapped ? 'Unsnap from side' : 'Snap to right side';
   if (snapped) {
     handles.panel.classList.remove('ba-hidden');
     applyPageOffset();
-    revealPill();
   } else {
     removePageOffset();
-    scheduleHide();
   }
   persistUi();
 }
@@ -1337,7 +1384,6 @@ function closePanel(): void {
   if (!handles) return;
   if (snapped) setSnapped(false);
   handles.panel.classList.add('ba-hidden');
-  scheduleHide();
 }
 
 function persistUi(): void {

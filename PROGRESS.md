@@ -6,7 +6,54 @@
 
 ## Current status
 
-- **Extension version:** 0.20.1 (**R1 + R2 + R3 + R4 + R5 done**).
+- **Extension version:** 0.22.2 (**R1–R5 done; BAR track started — top status bar + Page Scan**).
+- **v0.22.x — BAR track: top status bar + Page Scan (LLM page intelligence)**:
+  - **Top status bar replaces the floating pill** (v0.22.0): fixed full-width 34px strip
+    (`.ba-root` in panel.ts) — feature-module chips left, gear (Settings, via the new
+    `options:open` RPC → `browser.runtime.openOptionsPage()`) + polestar button right. The chat
+    panel now opens as a popup anchored under the polestar; dock→snap full-height right sidebar
+    unchanged (now `top: 34px`, page gets `margin-top` for the bar; `margin-right` snap offset
+    as before). Pill auto-hide logic removed.
+  - **Page Scan module** (v0.22.0, `content/page-scan.ts` + `page-scan-ui.ts` +
+    `background/inspect.ts`): on page `load` (setting `insightsAutoScan`, default ON, 600ms
+    delay) or manual chip click, the content script collects a bounded DOM snapshot — script
+    srcs (70 cap), inline-JS excerpt (14k cap) with risk-pattern counts (eval/new
+    Function/document.write/innerHTML/atob/postMessage/WebAssembly/cookie writes/crypto-mining
+    keywords), WebSocket URLs, insecure-subresource count, inline event-handler count, framework
+    signals (React/Next/Nuxt/Vue/Angular/Alpine/jQuery/htmx/WordPress/Drupal/Shopify/ASP.NET/
+    Svelte/Gatsby), generator meta, cookie names, localStorage/sessionStorage keys, IndexedDB
+    names, SW scopes, head snippet — and posts it via the `inspect:page` RPC; the background
+    makes one chat call (`streamChat`, 60s/180s timeouts) and returns the report. The bar chip
+    shows a status dot (blue pulsing = analyzing, green = ready, red = failed) and opens a
+    chevron-anchored dropdown with the rendered report; auto-scan never auto-opens the popup.
+  - **v0.22.1 fix**: the dropdown was ALWAYS visible — `.ba-module-pop { display:flex }` was
+    declared after `.ba-hidden { display:none }` with equal specificity, so the hidden rule
+    lost the cascade; fixed with a scoped `.ba-module-pop.ba-hidden` override. Chip got a
+    rotating chevron; label kept static (no bar jitter), state rides on the dot + tooltip.
+  - **v0.22.2 — structured reports + section tabs + Eng mode**:
+    - `inspect:page` now returns strict JSON: `{tech, security, storage: {rating:
+      good|neutral|bad|unknown, short: ≤3 words, details: markdown}, summary}` — parsed
+      defensively (fence-stripping, per-section validation, junk rating → unknown; parse
+      failure surfaces the raw prefix in the error).
+    - **Section tabs** (setting `insightsBarReports`, default OFF per "not by default"): after
+      any scan, compact `Stack / Security / Storage` chips render right of Page Scan with a
+      rating dot + the `short` verdict; click → detail popup anchored at that tab. The Page
+      Scan chip still shows the full report (summary + all three sections).
+    - **Eng toggle** in the panel header (next to Act, session-only state): when ON, a chat
+      send awaits `ensureReport()` (generates the scan if missing, polls while running),
+      attaches it as `chat.send.engineeringContext` (compact `[rating]: short — details` text
+      + overall summary, note shown in the log), and `background/chat.ts` swaps in
+      `ENGINEERING_PROMPT` — the model targets page engineering (stack/backend, security,
+      storage/tracking, third-party scripts, resource/network usage, blockers, next
+      investigations) with the scan as primary evidence and the DOM outline secondary. Scan
+      failure → note + send continues without context.
+    - Options → Page Scan gained the "Show section reports in the top bar" checkbox
+      (`scanForm`).
+  - **Closed-shadow outside-click gotcha** (page-scan-ui): document-level listeners see the
+    shadow *host* as `event.target` for anything hit inside the closed root (`composedPath` is
+    truncated), so outside-click detection is `event.target === host`, not path membership.
+- **v0.21.0 — configurable max turns per run** (Options field, any integer 1-100, default 15),
+  run loop + steplimit continue use the configured cap.
 - **v0.20.1 — 3-state autonomy toggle (normal / ASK FIRST / AUTO)**: the act-mode banner's
   boolean Ask-first toggle became a cycle button `Autonomy: normal → ASK FIRST → AUTO (no
   confirms)` — AUTO sends `confirmMode: never` so fills/submits run with no confirmation bar at

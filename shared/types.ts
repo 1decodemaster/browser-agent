@@ -20,6 +20,26 @@ export interface Settings {
   ttsModel?: string;
   ttsVoice?: string;
   ttsAutoRead?: boolean;
+  insightsAutoScan?: boolean;
+  insightsBarReports?: boolean;
+}
+
+export type SectionRating = 'good' | 'neutral' | 'bad' | 'unknown';
+
+export interface PageSectionVerdict {
+  rating: SectionRating;
+  /** One or two words shown in the top bar (e.g. "WordPress/PHP"). */
+  short: string;
+  /** A few sentences of markdown expanding the verdict. */
+  details: string;
+}
+
+export interface PageScanReport {
+  tech: PageSectionVerdict;
+  security: PageSectionVerdict;
+  storage: PageSectionVerdict;
+  /** Short overall paragraph in plain language. */
+  summary: string;
 }
 
 export interface ChatMessage {
@@ -41,7 +61,32 @@ export type RpcRequest =
   | { kind: 'agent:debug' }
   | { kind: 'act:observe' }
   | { kind: 'act:execute'; actions: ActionOp[]; confirmMode: ConfirmMode }
-  | { kind: 'panel:toggle' };
+    | { kind: 'panel:toggle' }
+  | { kind: 'inspect:page'; data: PageScanData }
+  | { kind: 'options:open' };;
+
+export interface PageScanData {
+  url: string;
+  title: string;
+  protocol: string;
+  generator: string;
+  frameworks: string[];
+  scriptSrcs: string[];
+  externalScriptCount: number;
+  inlineScriptCount: number;
+  inlineSnippet: string;
+  riskyPatterns: Record<string, number>;
+  webSocketUrls: string[];
+  insecureSubresources: number;
+  inlineEventHandlerCount: number;
+  formCount: number;
+  cookieNames: string[];
+  localStorageKeys: string[];
+  sessionStorageKeys: string[];
+  indexedDbNames: string[];
+  serviceWorkerScopes: string[];
+  headSnippet: string;
+}
 
 export interface SpeakResult {
   audioBase64: string;
@@ -61,6 +106,8 @@ export type ChatPortMessage =
       screenshots?: string[];
       url: string;
       title: string;
+      /** Page Scan report (compact text) when engineering mode is on. */
+      engineeringContext?: string;
     }
   | { type: 'chat.stop'; requestId: string }
   | { type: 'chat.delta'; requestId: string; text: string; reasoning?: boolean }

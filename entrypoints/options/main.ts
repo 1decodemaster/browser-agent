@@ -20,6 +20,8 @@ const firstTokenTimeoutInput = document.getElementById('llmFirstTokenTimeoutMs')
 const totalTimeoutInput = document.getElementById('llmTotalTimeoutMs') as HTMLInputElement;
 const workingMemoryInput = document.getElementById('agentWorkingMemory') as HTMLInputElement;
 const actVisionInput = document.getElementById('actVision') as HTMLInputElement;
+const insightsAutoScanInput = document.getElementById('insightsAutoScan') as HTMLInputElement;
+const insightsBarReportsInput = document.getElementById('insightsBarReports') as HTMLInputElement;
 const statusEl = document.getElementById('status') as HTMLElement;
 const testButton = document.getElementById('test') as HTMLButtonElement;
 const form = document.getElementById('form') as HTMLFormElement;
@@ -39,6 +41,12 @@ actForm.addEventListener('submit', (event) => {
 
 const voiceForm = document.getElementById('voiceForm') as HTMLFormElement;
 voiceForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void save().then(() => setStatus('Saved.', 'ok'));
+});
+
+const scanForm = document.getElementById('scanForm') as HTMLFormElement;
+scanForm.addEventListener('submit', (event) => {
   event.preventDefault();
   void save().then(() => setStatus('Saved.', 'ok'));
 });
@@ -67,6 +75,8 @@ async function load(): Promise<void> {
     settings.llmTotalTimeoutMs != null ? String(settings.llmTotalTimeoutMs) : '';
   workingMemoryInput.checked = settings.agentWorkingMemory === true;
   actVisionInput.checked = settings.actVision === true;
+  insightsAutoScanInput.checked = settings.insightsAutoScan !== false;
+  insightsBarReportsInput.checked = settings.insightsBarReports === true;
 }
 
 async function collect(): Promise<Settings> {
@@ -92,6 +102,8 @@ async function collect(): Promise<Settings> {
     llmTotalTimeoutMs: parseTimeout(totalTimeoutInput.value),
     agentWorkingMemory: workingMemoryInput.checked,
     actVision: actVisionInput.checked,
+    insightsAutoScan: insightsAutoScanInput.checked,
+    insightsBarReports: insightsBarReportsInput.checked,
   };
 }
 

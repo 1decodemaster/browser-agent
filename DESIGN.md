@@ -75,7 +75,7 @@ phases let the model take actions on the page.
 | Component | Role |
 |---|---|
 | `entrypoints/background.ts` | RPC router, screenshot orchestration (M3), LLM streaming client (M2), hotkey command |
-| `entrypoints/content/` | Injects pill + panel (closed Shadow DOM), DOM extraction (M3), actions (M5) |
+| `entrypoints/content/` | Injects the top status bar + panel (closed Shadow DOM), DOM extraction (M3), Page Scan module, actions (M5) |
 | `entrypoints/options/` | Settings UI + connection tester |
 | `shared/rpc.ts` | Typed request/response protocol over `runtime`/`tabs` messaging (Port-based streaming in M2) |
 | `shared/settings.ts` | `storage.local` item with defaults (endpoint, model, key, per-site config) |
@@ -98,13 +98,39 @@ Rejected alternatives:
   and lives in a separate document. Kept as a future option; the snap mode below approximates it.
 
 Panel modes:
-- **Overlay (default):** floating panel under an auto-hiding pill. The pill slides into the right
-  edge after ~1.2s idle and reappears on hover.
-- **Snapped:** the dock button turns the panel into a full-height right sidebar that does *not*
-  overlay the page — the page is narrowed by setting `margin-right` + `width: calc(100% - N)` on
-  `<html>`. A drag handle on the panel's left edge resizes it (min 280px, persisted per tab in the
-  page's `sessionStorage`). Caveat: pages with their own full-width `position:fixed` elements still
+- **Dropdown (default):** the panel opens as a popup anchored under the polestar button in the
+  top status bar (v0.22.0; the old auto-hiding floating pill was removed).
+- **Snapped:** the dock button turns the panel into a full-height right sidebar (below the bar)
+  that does *not* overlay the page — the page is narrowed by setting `margin-right` +
+  `width: calc(100% - N)` on `<html>`, and `margin-top` is reserved for the bar. A drag handle
+  on the panel's left edge resizes it (min 280px, persisted per tab in the page's
+  `sessionStorage`). Caveat: pages with their own full-width `position:fixed` elements still
   span the viewport underneath — only a browser-native side panel reserves true layout space.
+
+### a2) Top status bar + Page Scan module (v0.22.x)
+
+The bar (`panel.ts` `.ba-root`) is a fixed full-width 34px strip: feature-module chips on the
+left, a spacer, then gear (Settings via the `options:open` RPC) and the polestar toggle on the
+right. Modules are plain buttons appended into `.ba-bar-modules`; their popups are `position:
+fixed` elements anchored to the chip's `getBoundingClientRect()` (re-positioned on scroll).
+
+- **Page Scan** (`content/page-scan.ts` + `page-scan-ui.ts` → `background/inspect.ts`): on
+  `load` (if `insightsAutoScan`) or on chip click, the content script collects a bounded DOM
+  snapshot (script srcs, inline-JS excerpt, risk-pattern counts, framework signals, cookie
+  names, storage keys, IndexedDB names, SW scopes, WebSocket URLs, mixed-content count) and
+  sends it via the `inspect:page` RPC; the background runs one non-streaming chat call whose
+  system prompt demands strict JSON (`{tech, security, storage: {rating, short, details},
+  summary}`), parsed defensively (fence-stripping, section validation, unknown rating
+  fallback).
+- **Section tabs**: when `insightsBarReports` is on (default OFF — not by default per design),
+  Tech/Security/Storage chips render next to Page Scan with a good/neutral/bad dot + 1-3 word
+  verdict; each opens its detail popup.
+- **Eng chat mode**: the panel-header `Eng` toggle attaches the report (compact text) as
+  `chat.send.engineeringContext`; `background/chat.ts` swaps in an engineering-focused system
+  prompt that treats the scan as primary evidence.
+- **Closed-shadow gotcha**: page-level listeners see the shadow *host* as `event.target`
+  whenever the pointer hits our UI (retargeting truncates `composedPath` in closed roots), so
+  outside-click detection compares `event.target === host` instead of path membership.
 
 ### b) Permissions model (Vimium-style)
 

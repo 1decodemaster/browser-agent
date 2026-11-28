@@ -284,6 +284,31 @@
           The browser asks for microphone permission per site.
         </p>
       </form>
+      <h2>Page Scan</h2>
+      <p class="sub">
+        The top bar's Page Scan module sends a snapshot of each page (script URLs, inline-JS risk
+        patterns, cookies, storage keys, framework hints) to your chat model for a stack, security
+        and storage briefing. It only inspects the live DOM - no screenshots or page text.
+      </p>
+      <form id="scanForm">
+        <label class="checkbox">
+          <input id="insightsAutoScan" type="checkbox" />
+          Auto-analyze on page load
+        </label>
+        <p class="note">
+          When on, every completed page load triggers one analysis (uses the chat endpoint/model from
+          the top section). When off, analyze manually from the Page Scan dropdown.
+        </p>
+        <label class="checkbox">
+          <input id="insightsBarReports" type="checkbox" />
+          Show section reports in the top bar
+        </label>
+        <p class="note">
+          After a scan, adds compact Tech Stack / Security / Storage tabs to the top bar, each with a
+          good/neutral/bad rating and one-line verdict. Click a tab for the detailed summary.
+          Off by default.
+        </p>
+      </form>
       <div id="status" class="status info"></div>
       <details>
         <summary>Connection troubleshooting</summary>

@@ -99,7 +99,26 @@ Leave blank to reuse the chat settings.
 
 ## Usage
 
-Toggle the panel with the pill button or **Alt+Shift+B** (Mac: **MacCtrl+Shift+B**).
+The extension adds a **top status bar** to every page: feature modules on the left
+(Page Scan…), and on the right a **gear** (opens Settings) and the **polestar button** that
+toggles the chat panel (opens as a dropdown anchored to it; the dock button still snaps it
+into a full-height right sidebar). **Alt+Shift+B** (Mac: **MacCtrl+Shift+B**) toggles too.
+
+### Page Scan (top bar)
+
+The leftmost module analyzes the page's *engineering* with your configured LLM: tech stack &
+backend hints, security observations (inline-JS risk patterns, mixed content, tracker hosts),
+and storage/tracking media (cookies, localStorage/sessionStorage, IndexedDB, service workers).
+A dot on the chip shows state (blue = analyzing, green = ready, red = failed). Enable
+**"Show section reports in the top bar"** in Options → Page Scan to also get compact
+Tech/Security/Storage tabs with good/neutral/bad verdicts; click one for the detailed summary.
+
+### Engineering chat (Eng)
+
+Toggle **Eng** in the panel header to focus the chat on page engineering instead of page
+content: the latest Page Scan report is attached as structured context and the model is
+instructed to answer about stack, security, storage, third-party scripts, resource/network
+usage and blockers.
 
 ### Chat mode (Act off)
 
