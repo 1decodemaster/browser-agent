@@ -38,6 +38,42 @@ export function isLlmTimeout(error: unknown): boolean {
 export const DEFAULT_FIRST_TOKEN_TIMEOUT_MS = 120_000;
 export const DEFAULT_TOTAL_TIMEOUT_MS = 600_000;
 
+/**
+ * vLLM/HF-tokenizer servers 400 with "TextEncodeInput must be Union[...]" when a
+ * message string contains an unpaired UTF-16 surrogate (broken Unicode in page
+ * text): Python json.loads accepts the \uD800-style escape, but the Rust
+ * tokenizer cannot encode the resulting str. Replace every unpaired surrogate
+ * with U+FFFD before serializing the request body.
+ */
+export function replaceLoneSurrogates(text: string): string {
+  if (!/[\uD800-\uDFFF]/.test(text)) return text;
+  let out = '';
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(index + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += text.charAt(index) + text.charAt(index + 1);
+        index += 1;
+      } else {
+        out += '\uFFFD';
+      }
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      out += '\uFFFD';
+    } else {
+      out += text.charAt(index);
+    }
+  }
+  return out;
+}
+
+/** JSON.stringify with lone-surrogate sanitization applied to every string value. */
+function stringifySanitized(payload: unknown): string {
+  return JSON.stringify(payload, (_key, value) =>
+    typeof value === 'string' ? replaceLoneSurrogates(value) : value,
+  );
+}
+
 export async function streamChat(options: StreamChatOptions): Promise<string> {
   const {
     base,
@@ -102,7 +138,7 @@ export async function streamChat(options: StreamChatOptions): Promise<string> {
       method: 'POST',
       headers,
       signal: controller.signal,
-      body: JSON.stringify({ model, messages, stream: true, ...extraBody }),
+      body: stringifySanitized({ model, messages, stream: true, ...extraBody }),
     });
     if (!response.ok) {
       const body = await response.text().catch(() => '');

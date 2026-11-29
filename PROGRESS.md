@@ -6,7 +6,16 @@
 
 ## Current status
 
-- **Extension version:** 0.22.5 (**R1–R5 done; BAR track started — top status bar + Page Scan**).
+- **Extension version:** 0.22.6 (**R1–R5 done; BAR track started — top status bar + Page Scan**).
+- **v0.22.6 — lone-surrogate 400 fix (chat + agent vs vLLM)**: page text with an unpaired
+  UTF-16 surrogate (broken Unicode picked up by pageContext / the element index) made vLLM 400
+  with `TextEncodeInput must be Union[TextInputSequence, Tuple[InputSequence, InputSequence]]`
+  (Python json.loads accepts the `\ud800` escape, the Rust tokenizer cannot encode the str;
+  reproduced against the live endpoint). Fix at the single LLM boundary (`background/llm.ts`
+  `stringifySanitized`): every string in the request body (chat/agent/scan, incl. extraBody)
+  gets lone surrogates replaced with U+FFFD, valid pairs preserved. The commit-timing was
+  coincidental — the pensive model was loaded that day (per `/v1/models`); the new stack
+  rejects what the old one tolerated. Verified: surrogate payload → 200 after sanitize.
 - **v0.22.x — BAR track: top status bar + Page Scan (LLM page intelligence)**:
   - **v0.22.3–v0.22.5 — auto-hide bar + pull tab (the overlap fix)**: the bar no longer touches
     page layout by default — it ships **hidden** (slide-up) and the page is 100% unobstructed;
