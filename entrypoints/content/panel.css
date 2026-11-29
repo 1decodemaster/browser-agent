@@ -25,6 +25,62 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: #e8eaed;
+  transform: translateY(calc(-100% - 2px));
+  transition: transform 0.22s ease;
+}
+
+.ba-root.ba-bar-open {
+  transform: translateY(0);
+}
+
+/* Pull tab: hover = peek, click = pin (pinned also reserves top page space) */
+.ba-bar-tab {
+  all: initial;
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483646;
+  width: 46px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, #1d222c 0%, #14161b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  color: #9aa0a6;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  transition: top 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+}
+
+.ba-bar-tab:hover {
+  color: #6cb2ff;
+  box-shadow: 0 3px 14px rgba(79, 140, 255, 0.25);
+}
+
+.ba-bar-tab svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+  transition: transform 0.16s ease;
+}
+
+.ba-bar-tab:hover svg {
+  transform: translateY(1px);
+}
+
+.ba-bar-tab.ba-tab-open {
+  top: 34px;
+  color: #6cb2ff;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.ba-bar-tab.ba-tab-open svg {
+  transform: rotate(180deg);
 }
 
 .ba-bar-modules {
@@ -110,6 +166,11 @@
   border-top: none;
   border-bottom: none;
   border-right: none;
+}
+
+/* Bar collapsed (e.g. while snapped): the sidebar takes the full height */
+.ba-root:not(.ba-bar-open) ~ .ba-panel.ba-snapped {
+  top: 0;
 }
 
 .ba-resizer {

@@ -29,7 +29,12 @@ export interface PageScanHandle {
   ensureReport(): Promise<PageScanReport | null>;
 }
 
-export function mountPageScan(host: HTMLElement): PageScanHandle {
+export interface PageScanOptions {
+  /** Notified whenever the analysis popup opens or closes (bar visibility). */
+  onPopupChange?: (open: boolean) => void;
+}
+
+export function mountPageScan(host: HTMLElement, options: PageScanOptions = {}): PageScanHandle {
   const chip = document.createElement('button');
   chip.className = 'ba-module-chip';
   chip.type = 'button';
@@ -73,7 +78,13 @@ export function mountPageScan(host: HTMLElement): PageScanHandle {
   let currentView: 'full' | 'tech' | 'security' | 'storage' = 'full';
   let currentAnchor: HTMLElement = chip;
 
-  chip.addEventListener('click', () => openPopup('full', chip));
+  chip.addEventListener('click', () => {
+    if (!popup.classList.contains('ba-hidden')) {
+      closePopup();
+      return;
+    }
+    openPopup('full', chip);
+  });
   reanalyze.addEventListener('click', () => void runScan());
 
   host.append(chip, popup);
@@ -123,12 +134,14 @@ export function mountPageScan(host: HTMLElement): PageScanHandle {
     popup.classList.remove('ba-hidden');
     chip.classList.toggle('ba-open', view === 'full');
     for (const [key, tab] of sectionChips) tab.classList.toggle('ba-open', key === view);
+    options.onPopupChange?.(true);
   }
 
   function closePopup(): void {
     popup.classList.add('ba-hidden');
     chip.classList.remove('ba-open');
     for (const tab of sectionChips.values()) tab.classList.remove('ba-open');
+    options.onPopupChange?.(false);
   }
 
   function renderView(view: 'full' | 'tech' | 'security' | 'storage'): void {

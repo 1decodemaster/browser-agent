@@ -6,14 +6,27 @@
 
 ## Current status
 
-- **Extension version:** 0.22.2 (**R1–R5 done; BAR track started — top status bar + Page Scan**).
+- **Extension version:** 0.22.5 (**R1–R5 done; BAR track started — top status bar + Page Scan**).
 - **v0.22.x — BAR track: top status bar + Page Scan (LLM page intelligence)**:
+  - **v0.22.3–v0.22.5 — auto-hide bar + pull tab (the overlap fix)**: the bar no longer touches
+    page layout by default — it ships **hidden** (slide-up) and the page is 100% unobstructed;
+    a **pull tab** (46×18 centered top drawer handle, gradient + glow, chevron) toggles it:
+    **click = expand/collapse** (hover-peek was removed in v0.22.5 — click-only per feedback;
+    hover keeps only the glow/nudge styling). Bar open ⇔ `margin-top: 34px` reserved, so the
+    "exclusive placement" (worked well on the Obsidian local app) is the pinned/opt-in mode;
+    unpin releases the margin. Pin state persists per tab session (`__ba_ui.barPinned`).
+    Bar is **forced open** while the panel dropdown or a Page Scan popup is visible — except
+    **snapped mode wins** (v0.22.5): snapping the panel to the sidebar collapses the bar and the
+    sidebar takes the full viewport height (`top: 0` via
+    `.ba-root:not(.ba-bar-open) ~ .ba-panel.ba-snapped`; unsnap or tab-click re-docks it below
+    the bar). Slide animation 0.22s. Also v0.22.3: the Page Scan chip **toggles** its popup
+    closed on re-click (it previously only re-opened).
   - **Top status bar replaces the floating pill** (v0.22.0): fixed full-width 34px strip
     (`.ba-root` in panel.ts) — feature-module chips left, gear (Settings, via the new
     `options:open` RPC → `browser.runtime.openOptionsPage()`) + polestar button right. The chat
     panel now opens as a popup anchored under the polestar; dock→snap full-height right sidebar
-    unchanged (now `top: 34px`, page gets `margin-top` for the bar; `margin-right` snap offset
-    as before). Pill auto-hide logic removed.
+    unchanged (now `top: 34px` when the bar is visible; `margin-right` snap offset as before).
+    Pill auto-hide logic removed.
   - **Page Scan module** (v0.22.0, `content/page-scan.ts` + `page-scan-ui.ts` +
     `background/inspect.ts`): on page `load` (setting `insightsAutoScan`, default ON, 600ms
     delay) or manual chip click, the content script collects a bounded DOM snapshot — script

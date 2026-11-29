@@ -114,6 +114,17 @@ left, a spacer, then gear (Settings via the `options:open` RPC) and the polestar
 right. Modules are plain buttons appended into `.ba-bar-modules`; their popups are `position:
 fixed` elements anchored to the chip's `getBoundingClientRect()` (re-positioned on scroll).
 
+**Bar visibility model (v0.22.3–0.22.5):** the bar ships **hidden** (slides up) so the page is
+never obstructed by default — the overlap/push-down problems of the first cut are gone. A small
+centered **pull tab** (drawer handle at the top edge) toggles it: click = expand/collapse
+(hover-peek was tried and removed; hover only styles the tab). While open the bar reserves
+`margin-top: 34px` on `<html>` (exclusive placement — works well on layout-driven apps like the
+local Obsidian host; sites with their own fixed headers are better left auto-hidden). The bar is
+forced open while the panel dropdown or a Page Scan popup is visible, **except snapped mode
+wins**: snapping the panel to the sidebar collapses the bar and the sidebar fills the viewport
+(`top: 0` via `.ba-root:not(.ba-bar-open) ~ .ba-panel.ba-snapped`). Tab/pin state persists per
+tab session in `__ba_ui`.
+
 - **Page Scan** (`content/page-scan.ts` + `page-scan-ui.ts` → `background/inspect.ts`): on
   `load` (if `insightsAutoScan`) or on chip click, the content script collects a bounded DOM
   snapshot (script srcs, inline-JS excerpt, risk-pattern counts, framework signals, cookie

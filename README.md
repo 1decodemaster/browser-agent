@@ -99,10 +99,13 @@ Leave blank to reuse the chat settings.
 
 ## Usage
 
-The extension adds a **top status bar** to every page: feature modules on the left
-(Page Scan…), and on the right a **gear** (opens Settings) and the **polestar button** that
+The extension adds a **top status bar** to every page, hidden by default: a small **pull tab**
+at the top-center expands it on click (click again to collapse; while open the bar reserves
+top space so the page sits fully below it). The bar holds feature modules on the left
+(Page Scan…) and on the right a **gear** (opens Settings) and the **polestar button** that
 toggles the chat panel (opens as a dropdown anchored to it; the dock button still snaps it
-into a full-height right sidebar). **Alt+Shift+B** (Mac: **MacCtrl+Shift+B**) toggles too.
+into a full-height right sidebar, which collapses the bar). **Alt+Shift+B**
+(Mac: **MacCtrl+Shift+B**) toggles the panel too.
 
 ### Page Scan (top bar)
 

@@ -68,6 +68,7 @@ interface Embed {
 
 interface Handles {
   root: HTMLElement;
+  tab: HTMLButtonElement;
   polestar: HTMLButtonElement;
   panel: HTMLElement;
   log: HTMLElement;
@@ -83,6 +84,7 @@ interface Handles {
 interface PersistedUi {
   snapped: boolean;
   snapWidth: number;
+  barPinned?: boolean;
 }
 
 let handles: Handles | null = null;
@@ -100,13 +102,33 @@ let savedHtmlMargin: string | null = null;
 let savedHtmlWidth: string | null = null;
 let savedHtmlMarginTop: string | null = null;
 
-export const BAR_HEIGHT = 34;
+const BAR_HEIGHT = 34;
+
+let barPinned = false;
+let scanPopupOpen = false;
 
 function reserveTopSpace(): void {
   const html = document.documentElement;
   if (savedHtmlMarginTop != null) return;
   savedHtmlMarginTop = html.style.marginTop;
   html.style.marginTop = `${BAR_HEIGHT}px`;
+}
+
+function releaseTopSpace(): void {
+  if (savedHtmlMarginTop == null) return;
+  document.documentElement.style.marginTop = savedHtmlMarginTop;
+  savedHtmlMarginTop = null;
+}
+
+/** Bar visibility: toggled by the tab click, or forced by open UI (not when snapped). */
+function applyBarState(): void {
+  if (!handles) return;
+  const panelOpen = !handles.panel.classList.contains('ba-hidden') && !snapped;
+  const open = barPinned || panelOpen || scanPopupOpen;
+  handles.root.classList.toggle('ba-bar-open', open);
+  handles.tab.classList.toggle('ba-tab-open', open);
+  if (barPinned) reserveTopSpace();
+  else releaseTopSpace();
 }
 
 
@@ -116,6 +138,9 @@ const POLESTAR_SVG =
 
 const GEAR_SVG =
   '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M8 10.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M13.2 9.6a1 1 0 0 0 .24 1.1l.04.04a1.2 1.2 0 1 1-1.7 1.7l-.04-.04a1 1 0 0 0-1.1-.24 1 1 0 0 0-.6.92v.12a1.2 1.2 0 0 1-2.4 0v-.06a1 1 0 0 0-.66-.92 1 1 0 0 0-1.1.24l-.04.04a1.2 1.2 0 1 1-1.7-1.7l.04-.04a1 1 0 0 0 .24-1.1 1 1 0 0 0-.92-.6h-.12a1.2 1.2 0 0 1 0-2.4h.06a1 1 0 0 0 .92-.66 1 1 0 0 0-.24-1.1l-.04-.04a1.2 1.2 0 1 1 1.7-1.7l.04.04a1 1 0 0 0 1.1.24 1 1 0 0 0 .6-.92v-.12a1.2 1.2 0 0 1 2.4 0v.06a1 1 0 0 0 .6.92 1 1 0 0 0 1.1-.24l.04-.04a1.2 1.2 0 1 1 1.7 1.7l-.04.04a1 1 0 0 0-.24 1.1 1 1 0 0 0 .92.6h.12a1.2 1.2 0 0 1 0 2.4h-.06a1 1 0 0 0-.92.6z" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
+
+const CHEVRON_SVG =
+  '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const DOCK_SVG =
   '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="2.5" width="5.5" height="11" rx="1.5" fill="currentColor"/></svg>';
@@ -195,6 +220,12 @@ export function mountUi(css: string): void {
   barRight.append(gear, polestar);
   root.append(barModules, barSpacer, barRight);
 
+  const tab = document.createElement('button');
+  tab.className = 'ba-bar-tab';
+  tab.type = 'button';
+  tab.title = 'Toggle the Browser Agent bar';
+  tab.innerHTML = CHEVRON_SVG;
+
   const panel = document.createElement('section');
   panel.className = 'ba-panel ba-hidden';
   panel.setAttribute('aria-label', 'Browser Agent panel');
@@ -260,14 +291,19 @@ export function mountUi(css: string): void {
   resizer.className = 'ba-resizer';
 
   panel.append(header, log, chips, inputRow, resizer);
-  shadow.append(style, root, panel);
+  shadow.append(style, root, panel, tab);
   (document.body ?? document.documentElement).append(host);
 
-  reserveTopSpace();
-  const pageScan = mountPageScan(barModules);
+  const pageScan = mountPageScan(barModules, {
+    onPopupChange: (open) => {
+      scanPopupOpen = open;
+      applyBarState();
+    },
+  });
 
   handles = {
     root,
+    tab,
     polestar,
     panel,
     log,
@@ -306,6 +342,11 @@ export function mountUi(css: string): void {
   polestar.addEventListener('click', togglePanel);
   gear.addEventListener('click', () => {
     void rpc<boolean>({ kind: 'options:open' }).catch(() => undefined);
+  });
+  tab.addEventListener('click', () => {
+    barPinned = !barPinned;
+    applyBarState();
+    persistUi();
   });
   engBtn.addEventListener('click', () => {
     engMode = !engMode;
@@ -348,6 +389,10 @@ export function mountUi(css: string): void {
       snapWidth = clamp(saved.snapWidth, MIN_SNAP_WIDTH, 2000);
     }
     setSnapped(true);
+  }
+  if (saved?.barPinned === true) {
+    barPinned = true;
+    applyBarState();
   }
 
   function autosize(): void {
@@ -1196,6 +1241,7 @@ export function togglePanel(): void {
   }
   const hidden = handles.panel.classList.toggle('ba-hidden');
   if (!hidden) handles.input.focus();
+  applyBarState();
 }
 
 export function prefillInput(text: string): void {
@@ -1332,6 +1378,7 @@ function setSnapped(value: boolean): void {
     removePageOffset();
   }
   persistUi();
+  applyBarState();
 }
 
 function applyPageOffset(): void {
@@ -1384,11 +1431,12 @@ function closePanel(): void {
   if (!handles) return;
   if (snapped) setSnapped(false);
   handles.panel.classList.add('ba-hidden');
+  applyBarState();
 }
 
 function persistUi(): void {
   try {
-    window.sessionStorage.setItem(UI_KEY, JSON.stringify({ snapped, snapWidth }));
+    window.sessionStorage.setItem(UI_KEY, JSON.stringify({ snapped, snapWidth, barPinned }));
   } catch {
     return;
   }
