@@ -139,6 +139,8 @@ export function mountSpotlight(css: string): Spotlight {
         if (event.key === 'Enter') onSubmit(input.value);
         if (event.key === 'Escape') onCancel();
       });
+      input.addEventListener('keyup', (event) => event.stopPropagation());
+      input.addEventListener('keypress', (event) => event.stopPropagation());
       bar.append(input, apply, cancel);
       positionBar(rect);
       input.focus();

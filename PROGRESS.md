@@ -6,7 +6,17 @@
 
 ## Current status
 
-- **Extension version:** 0.22.6 (**R1–R5 done; BAR track started — top status bar + Page Scan**).
+- **Extension version:** 0.22.7 (**R1–R5 done; BAR track started — top status bar + Page Scan**).
+- **v0.22.7 — typing focus protection (page shortcuts swallowed)**: sites like GitHub/Gmail/X/
+  Reddit fire their own hotkeys while the user types in the composer — the closed shadow root
+  retargets `event.target` to the host div, so the site thinks the key came from outside any
+  field (its input-guards never match) and shortcuts steal focus mid-typing. Fix: keydown/
+  keyup/keypress originating inside the panel stop propagation inside the shadow tree (bubble
+  page handlers never see them; typing/Enter/Space default actions unaffected; Escape still
+  closes the panel via an inline handler since the page-level one no longer sees it). The Act
+  fill-bar input gets keyup/keypress parity (it already stopped keydown). Known gap: capture-
+  phase page listeners (`{capture:true}` on window/document) run before the event reaches our
+  tree and can't be preempted from an isolated world — rare for hotkey libraries.
 - **v0.22.6 — lone-surrogate 400 fix (chat + agent vs vLLM)**: page text with an unpaired
   UTF-16 surrogate (broken Unicode picked up by pageContext / the element index) made vLLM 400
   with `TextEncodeInput must be Union[TextInputSequence, Tuple[InputSequence, InputSequence]]`

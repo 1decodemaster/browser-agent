@@ -365,6 +365,22 @@ export function mountUi(css: string): void {
     }
   });
   resizer.addEventListener('pointerdown', startResize);
+  // While the composer is in focus, page-level shortcut handlers (GitHub,
+  // Gmail, X, Reddit…) must not see our keys: the closed shadow root retargets
+  // `event.target` to the host div, so sites think the user is outside any
+  // field and fire hotkeys that steal focus mid-typing. Stopping propagation
+  // inside the shadow tree keeps bubble-phase page handlers (the common kind)
+  // from ever seeing key events that originate in the panel. Default actions
+  // (typing, Enter-to-send, Space activation) are unaffected.
+  panel.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Escape' && !isActMode()) {
+      if (snapped) setSnapped(false);
+      else if (!panel.classList.contains('ba-hidden')) togglePanel();
+    }
+  });
+  panel.addEventListener('keyup', (event) => event.stopPropagation());
+  panel.addEventListener('keypress', (event) => event.stopPropagation());
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || isActMode()) return;
     if (snapped) setSnapped(false);
